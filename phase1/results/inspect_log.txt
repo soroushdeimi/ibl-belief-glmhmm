@@ -1,0 +1,110 @@
+/private/tmp/claude-501/s/023955702333/scratchpad/v/lib/python3.15/site-packages/numpy/lib/_function_base_impl.py:3037: RuntimeWarning: invalid value encountered in divide
+  c /= stddev[:, None]
+/private/tmp/claude-501/s/023955702333/scratchpad/v/lib/python3.15/site-packages/numpy/lib/_function_base_impl.py:3038: RuntimeWarning: invalid value encountered in divide
+  c /= stddev[None, :]
+{
+  "n_sessions": 330,
+  "n_subjects": 103,
+  "n_labs": 11,
+  "n_trials": 209510,
+  "trials_per_session_median": 589.0,
+  "trials_per_session_range": [
+    314,
+    1525
+  ],
+  "sessions_per_subject_median": 3.0,
+  "sessions_per_subject_max": 13,
+  "missing_fraction": {
+    "choice": 0.0,
+    "contrastLeft": 0.48851606128585745,
+    "contrastRight": 0.5114839387141425,
+    "feedbackType": 0.0,
+    "probabilityLeft": 0.0,
+    "stimOn_times": 0.0003245668464512434,
+    "firstMovement_times": 0.008734666603026109,
+    "response_times": 0.0,
+    "feedback_times": 0.0018853515345329578
+  },
+  "trials_with_no_stimulus_side": 0.0,
+  "nogo_fraction": 0.0036179657295594483,
+  "choice_right_fraction": 0.4914156511075343,
+  "reward_rate": 0.8138465944346331,
+  "reward_rate_zero_contrast": 0.586159169550173,
+  "reward_rate_full_contrast": 0.9600742605949383,
+  "zero_contrast_fraction": 0.11724977328051167,
+  "low_contrast_fraction_le_0.0625": 0.33675719536060333,
+  "probabilityLeft_counts": {
+    "0.8": 92777,
+    "0.2": 87033,
+    "0.5": 29700
+  },
+  "rt_median_s": 0.14742592388461162,
+  "rt_nan_fraction": 0.009025822156460313,
+  "rt_lt_0.08_fraction": 0.23603646603980716,
+  "rt_gt_60_fraction": 4.773041859577108e-06,
+  "session_perf_median": 0.8093073593073593,
+  "session_perf_lt_0.7": 14,
+  "biased_block_length_median": 44.0,
+  "biased_block_length_mean": 48.41443633414436,
+  "n_biased_trials_analysed": 179085,
+  "stim_on_block_side_fraction": 0.8034173716391657,
+  "zero_contrast_choice_matches_block": 0.6695063656585736,
+  "corr_logit_bayes_vs_logit_ak": 0.6839236626641461,
+  "corr_bayes_vs_prev_choice": 0.5697397371546444,
+  "corr_bayes_vs_block": 0.8414020164683101,
+  "corr_ak_vs_block": 0.641142000660788,
+  "dissociation_trial_fraction": 0.15134154172599604,
+  "dissociation_fraction_first10_after_switch": 0.2679108970499699,
+  "vif_bayes_ak": 1.8788219101635777,
+  "baselines": [
+    {
+      "model": "intercept only",
+      "heldout_ll_per_trial": -0.693024794135239,
+      "heldout_ll_sd": 0.00036893883890871514,
+      "accuracy": 0.5104649820839112,
+      "heldout_ll_low_contrast": -0.6937007238195048
+    },
+    {
+      "model": "contrast",
+      "heldout_ll_per_trial": -0.4206620201510488,
+      "heldout_ll_sd": 0.008999414521177923,
+      "accuracy": 0.8107501073454937,
+      "heldout_ll_low_contrast": -0.6352759243825357
+    },
+    {
+      "model": "contrast + block (oracle)",
+      "heldout_ll_per_trial": -0.40011461049168806,
+      "heldout_ll_sd": 0.010118079564181846,
+      "accuracy": 0.8304985357480529,
+      "heldout_ll_low_contrast": -0.5957198831939527
+    },
+    {
+      "model": "contrast + lagged history",
+      "heldout_ll_per_trial": -0.3418442075658783,
+      "heldout_ll_sd": 0.006486155062411367,
+      "accuracy": 0.8533614749532203,
+      "heldout_ll_low_contrast": -0.5004338399684679
+    },
+    {
+      "model": "contrast + Bayes prior",
+      "heldout_ll_per_trial": -0.390242834829969,
+      "heldout_ll_sd": 0.01072964430293243,
+      "accuracy": 0.8352652255292087,
+      "heldout_ll_low_contrast": -0.5770715385980515
+    },
+    {
+      "model": "contrast + action kernel",
+      "heldout_ll_per_trial": -0.34405740185977607,
+      "heldout_ll_sd": 0.006585557512205306,
+      "accuracy": 0.8521640237281238,
+      "heldout_ll_low_contrast": -0.5030497747181403
+    },
+    {
+      "model": "contrast + Bayes + kernel",
+      "heldout_ll_per_trial": -0.3437879433157534,
+      "heldout_ll_sd": 0.006490336555429185,
+      "accuracy": 0.8525341464845699,
+      "heldout_ll_low_contrast": -0.5031660639618633
+    }
+  ]
+}

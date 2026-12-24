@@ -1,0 +1,235 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,bm,graphicx,booktabs,tabularx,enumitem,microtype,xcolor,caption}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\input{numbers.tex}
+\newcommand{\piB}{\pi^{\mathrm B}}
+\newcommand{\piA}{\pi^{\mathrm A}}
+\newcommand{\lgt}{\operatorname{logit}}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+\title{\textbf{Bayesian Inference and EM Learning in a Belief-GLM-HMM,\\with an Application to Mouse Decision-Making}\\[2pt]
+\large Machine Learning Final Project --- Phase 2 Report}
+\author{\begin{tabular}{ll}
+Ehsan Tabrizi & 610303122\\ Fatemeh Akhoundi & 610303102\\ Nazanin Roudi & 810803081\\ Soroush Mohammaddeimi & 610302189
+\end{tabular}\\[4pt] Degree level: Graduate \quad$\cdot$\quad Mentor: Mohammad Amanlou\\ University of Tehran, ECE, Fall 2026}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+
+\section{Updated Problem Definition, Phase 1 Feedback \& Data Pipeline}
+\paragraph{Task.}
+We model a binary sequence $a_1,\dots,a_T$ (right/left choices) with logistic regressions whose weights switch with a hidden Markov state (GLM-HMM), when two of the inputs are themselves outputs of recursive inference and are correlated with each other.
+The input at trial $t$ is the signed contrast $c_t$ and the past choices, stimulus sides and outcomes; the output is $p(a_t=1\mid c_t,\mathcal H_{t-1})$.
+The learning problem is whether EM can recover how much each recursion contributes in each state.
+The application is the International Brain Laboratory (IBL) task \cite{ibl2021}: a mouse reports the side of a grating, and in uncued blocks the grating appears on one side with probability $0.8$.
+The two recursions are published accounts of the animal's prior: a Bayes filter over the hidden block ($\piB$) and an action kernel, i.e.\ a leaky average of past choices ($\piA$).
+
+\paragraph{Research question and hypothesis (unchanged from Phase 1).}
+\textbf{RQ:} is the prior better described as a state-dependent mixture of $\piA$ and $\piB$ than by one fixed weighting?
+\textbf{H1:} in the stimulus-driven (engaged) state the Bayes weight exceeds the kernel weight, the other state shows the reverse, and this improves held-out prediction over a single-state model with the same inputs.
+Phase~2 does not test H1. It tests the assumptions H1 rests on.
+
+\paragraph{Mentor feedback and what we did.}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5.6cm}X}
+\toprule Feedback & Action \\ \midrule
+Limit the number of states and comparison models & $K=2$ is the main model, $K=3$ the only check. PsyTrack, the GRU and neural decoding were dropped.\\
+Check on simulated data with known parameters that the two prior weights are identifiable & Done, four conditions and two sample sizes (Section~\ref{sec:recovery}).\\
+Compare with the single-state model and the ordinary GLM-HMM under the same mouse-level split & Done, identical folds and scored trials (Section~\ref{sec:results}).\\
+If the answer is negative, analyse it & Section~\ref{sec:results} analyses why the standard GLM-HMM does not beat the single-state model.\\
+Centre the work on Bayesian inference and EM; behaviour is the application & Problem statement and methods are organised this way; the proposal was revised accordingly.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Data and split.}
+We use the public IBL release (CC-BY 4.0) \cite{ibl2025bwm} through the ONE API.
+The \textbf{development set} is exactly the data inspected in Phase~1: 330 sessions, 103 mice, \DevTrials{} trials.
+Because Phase~1 already used all of these mice, none of them can serve as a final test set.
+We therefore reserved mice that were not in Phase~1: \textbf{\TestSessions{} sessions from \TestMice{} new mice}, frozen in \texttt{results/split.csv}. The split was built from session metadata, and no behaviour of these mice has been analysed.
+A listing of the project returned 732 sessions (Phase~1 reported 581 from a different query); 643 had a loadable trials table.
+This listing is broader than the published Brain-Wide-Map set (459 sessions, 139 mice \cite{findling2025}), so before Phase~3 we will fix a session-quality rule for the test set without looking at model performance.
+
+\paragraph{Preprocessing and leakage control.}
+\begin{itemize}
+\item \emph{Target and exclusions:} the target is a right choice. No-go trials (\NoGo) have no label and are not scored. As in Phase~1 only trials in biased blocks are scored, which leaves \DevScored{} trials. Classes are balanced (49.1\% right).
+\item \emph{Recursions use every trial}, including the unbiased opening segment, so they are never cut; a no-go trial leaves $\piA$ unchanged. Trials with very early movements are kept, since removing them would select on behaviour.
+\item \emph{Only the past:} $\piA_t$ and $\piB_t$ depend on trials before $t$. A unit test changes all data from trial $t$ onward and checks that the priors up to $t$ do not move. The true block is never an input.
+\item \emph{Grouping:} folds are split by mouse. Weights, learning rates, hazard, and number of lags are learned on training mice only. There is no other fitted preprocessing: contrast is one-hot coded.
+\end{itemize}
+
+\section{Related Work \& Research Gap}
+We organise the literature by one question: \emph{what is allowed to change from trial to trial, and what carries the memory of the past?} (Table~\ref{tab:lit}).
+
+\begin{table}[t]\centering\footnotesize
+\caption{Closest work compared with our planned method.}\label{tab:lit}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.2cm}}
+\toprule
+ & Latent variable & History enters through & Learning and evaluation & Data \\ \midrule
+Findling et al.\ \cite{findling2025} & none; one prior model per session & one recursive prior at a time & MCMC, held-out sessions, Bayesian model selection & 139 mice, IBL, biased blocks\\
+Ashwood et al.\ \cite{ashwood2022} & discrete state per trial (Markov) & previous choice and previous stimulus side & EM (MAP), 5-fold by session, per mouse & 37 IBL mice, first 90 (unbiased) trials\\
+Roy et al.\ \cite{roy2021} & weights drift as a Gaussian random walk & lagged regressors & empirical Bayes (Laplace) & mice (IBL), rats, humans\\
+Le et al.\ \cite{le2023} & discrete mode per block (Markov) & position within the block (sigmoid) & EM, cross-validated choice of $K$ & 21 mice, deterministic reversal\\
+\textbf{Ours (Phase 3)} & discrete state per trial (Markov) & both recursive priors, weighted per state & generalised EM, folds by mouse & 103 + \TestMice{} IBL mice, biased blocks\\
+\bottomrule
+\end{tabularx}\end{table}
+
+\textbf{Findling et al.} fit a Bayes-optimal observer, a stimulus kernel and an action kernel, and select between them; the action kernel wins, also against variants with repetition biases and asymmetric learning rates.
+The strength of this work is a careful comparison of recursions on the same task as ours.
+The assumption we question is that the models are \emph{alternatives}: no model contains both priors, and no model lets the strategy change within a session.
+
+\textbf{Ashwood et al.} is the closest method. Three states describe IBL mice well: engaged, biased-left and biased-right.
+Two of its settings do not carry over to our problem. First, for IBL mice it uses only the first 90 trials of a session, where both sides are equally likely, so there is no block prior to infer. In biased blocks a ``biased-left'' state and a belief that the stimulus will be on the left predict the same choices.
+Second, history enters through one-trial lags, so a longer memory can only be expressed through the hidden state.
+
+\textbf{Roy et al.} let weights drift smoothly, which suits learning but not abrupt switches. \textbf{Le et al.} show that expert mice mix inference-like and model-free modes, but at the level of blocks and without stimulus evidence, so it cannot weigh two priors on a trial.
+
+\paragraph{Gap.}
+Among these works, those with recursive priors have no hidden state, and the one with trial-level hidden states has no recursive prior and avoids the biased blocks.
+It is therefore open whether states found in biased blocks reflect strategies or a missing belief variable, and whether state-specific weights of two correlated priors can be identified.
+\emph{Borrowed:} the two priors \cite{findling2025}, the GLM-HMM and its EM \cite{ashwood2022,rabiner1989}. \emph{Adapted:} two learning rates in the kernel, and folds grouped by mouse. \emph{Ours:} the combination (shared recursions, state-specific read-out, joint EM through the recursion) and the recovery study. We do not claim that the individual components are new.
+
+\section{Baseline Methods \& Implementation}
+All models share the one-hot contrast code $\bm\phi(c_t)\in\{0,1\}^9$, which also carries the bias, and a Gaussian prior on the weights (ridge penalty $\tfrac12\|\mathbf w\|^2$).
+
+\paragraph{Recursive priors.}
+The \textbf{Bayes filter} is exact inference in a two-state Markov chain over the block $H_t$ with hazard $h$. With $q_t=p(H_t=\mathrm R\mid s_{1:t-1})$,
+\begin{equation}
+q_{t+1}=(1-h)\,\tilde q_t+h\,(1-\tilde q_t),\qquad \tilde q_t=\frac{q_t\,p(s_t\mid \mathrm R)}{q_t\,p(s_t\mid \mathrm R)+(1-q_t)\,p(s_t\mid \mathrm L)},\qquad \piB_t=0.8\,q_t+0.2\,(1-q_t).
+\end{equation}
+The \textbf{action kernel} is $\piA_{t+1}=\piA_t+\alpha_{r_t}(a_t-\piA_t)$ with separate rates after reward and error.
+
+\paragraph{Single-state models.}
+$p(a_t=1)=\sigma\big(\mathbf w^\top\bm\phi(c_t)+\beta^{\mathrm B}\lgt\piB_t+\beta^{\mathrm A}\lgt\piA_t\big)$.
+We fit the version with only $\piB$, only $\piA$, and both (\textbf{single-state hybrid}).
+For fixed $(\alpha_{\mathrm{rew}},\alpha_{\mathrm{unrew}},h)$ the penalised likelihood is concave in the weights and is solved with Newton's method; the three recursion parameters are found by Nelder--Mead on this profile likelihood.
+The \textbf{lag-$n$ GLM} replaces the priors by the last $n$ choices, separately for rewarded and unrewarded trials. It assumes nothing about the shape of the memory and is our strong conventional comparator.
+
+\paragraph{Standard GLM-HMM (the method we intend to change).}
+$z_t\in\{1,\dots,K\}$ follows a Markov chain with transition matrix $A$, and $p(a_t=1\mid z_t=k)=\sigma(\mathbf w_k^\top\mathbf x_t)$, where $\mathbf x_t$ contains the contrast code and the previous choice split by outcome (following \cite{ashwood2022}).
+EM maximises the penalised marginal likelihood. The E-step computes $\gamma_t(k)=p(z_t=k\mid a_{1:T})$ and $\xi_t(j,k)$ with the scaled forward--backward recursions. The M-step has a closed form for $A$ and the initial distribution, with a Dirichlet(2) prior, and is a $\gamma$-weighted logistic regression for each $\mathbf w_k$, solved by Newton steps.
+The \textbf{lag-1 GLM} is the same model with $K=1$, so the pair isolates the effect of the states.
+In Phase~3 only the history inputs change: the lag regressors are replaced by $\lgt\piA_t$ and $\lgt\piB_t$.
+
+\paragraph{Implementation and checks.}
+The models are written in NumPy/SciPy. Unit tests confirm that $\gamma$, $\xi$ and the likelihood equal brute-force enumeration over all state paths on short sequences of unequal length, that EM never decreases the objective, and that one-step-ahead predictions multiply to the marginal likelihood.
+EM is run from eight starts: two structured ones (states that differ in side bias or in stimulus gain) and six random ones (two random ones in the recovery study, three in inner validation).
+The structured starts were added after the recovery study showed that random starts alone could miss the best solution (Section~\ref{sec:recovery}).
+
+\section{Evaluation Protocol, Baseline Results \& Error Analysis}
+\subsection{Protocol}
+We use 5-fold cross-validation grouped by mouse on the development set; every model is fit to the pooled training mice and predicts mice it has never seen.
+The \textbf{primary metric} is the held-out log-likelihood per trial, since the output is a probability and the hypotheses concern small shifts in probability; differences are given in bits.
+Secondary metrics are the Brier score, accuracy, and the log-likelihood on low-contrast trials ($|c|\le6.25\%$) and on the first 10 trials after a block switch.
+HMM predictions are one-step-ahead, $p(a_t\mid a_{1:t-1})$, never smoothed.
+The number of lags was selected from $\{1,3,5,10,15\}$ on inner validation mice (20\% of the training mice).
+Both $K=2$ and $K=3$ are reported; inner validation preferred $K=3$ in every fold.
+Paired tests use one value per mouse: a bootstrap over mice for the 95\% interval, and a Wilcoxon signed-rank test with Holm correction.
+All numbers below are development results. The \TestMice{} test mice have not been used.
+
+\subsection{Can the two prior weights be identified?}\label{sec:recovery}
+Choices were simulated from a two-state model on the real stimulus sequences with known parameters ($\alpha_{\mathrm{rew}}=0.10$, $\alpha_{\mathrm{unrew}}=0.25$, $h=0.02$, stay probability $0.98$), then refitted by EM, with 8 repetitions for 60 and for 330 sessions.
+The recursion parameters were either known, or first estimated with the single-state hybrid and then held fixed, which is the ``minimum viable path'' of our proposal.
+
+\begin{table}[t]\centering\footnotesize
+\caption{Recovery of the prior weights (330 sessions, mean $\pm$ s.d.\ over 8 repetitions). ``Est.'' means that the recursion parameters were estimated by the single-state hybrid first.}\label{tab:rec}
+\begin{tabular}{llcccccc}\toprule
+& & \multicolumn{3}{c}{Bayes weight $\beta^{\mathrm B}_k$} & \multicolumn{3}{c}{kernel weight $\beta^{\mathrm A}_k$}\\ \cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Condition & State & true & known & est. & true & known & est.\\ \midrule
+\input{tab_recovery.tex}\end{tabular}\end{table}
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{../figures/fig_recovery.pdf}
+\caption{Recovered weights for each repetition (330 sessions). Black lines are the true values.}\label{fig:rec}\end{figure}
+
+\textbf{With known recursion parameters the weights are identifiable.} In all four conditions the mean error at 330 sessions is at most $0.01$ (Table~\ref{tab:rec}, Fig.~\ref{fig:rec}), and no true zero is estimated above $0.08$ in absolute value even with 60 sessions. The correlation between the priors does not prevent the test of H1 at our sample size.
+
+\textbf{Plugging in single-state estimates creates bias.} When the state-dependent condition is analysed with recursion parameters taken from the single-state fit, those parameters are wrong ($\alpha_{\mathrm{unrew}}=\SynHunrew$ instead of $0.25$, $h=\SynHh$ instead of $0.02$), and a Bayes weight of about $0.18$ appears in a state where the truth is zero. More data does not remove this error, so it is a bias and not noise. The ordering of the weights remains correct. We conclude that the recursion parameters should be learned jointly with the states, and that a small non-zero weight from the plug-in version must not be read as evidence.
+
+\textbf{Initialisation matters.} In a first run with random starts only, EM missed the best solution on some data sets with side-biased states. Adding the structured starts removed this failure. We report it because the same risk exists on real data.
+
+\subsection{Baseline comparison}\label{sec:results}
+\begin{table}[t]\centering\small
+\caption{Development results: 5 folds grouped by mouse, \DevScored{} scored trials, 103 mice. LL is the natural-log likelihood per trial ($\pm$ s.d.\ over folds); bits are relative to the contrast-only model.}\label{tab:models}
+\begin{tabular}{lcccccc}\toprule
+Model & LL / trial & bits & LL low contrast & LL post-switch & Brier & Acc.\ (\%)\\ \midrule
+\input{tab_models.tex}\end{tabular}\end{table}
+
+\begin{table}[t]\centering\small
+\caption{Paired differences (first minus second model) in bits per trial, one value per mouse.}\label{tab:tests}
+\begin{tabular}{llcccc}\toprule
+First & Second & Mean & 95\% interval & Mice better & $p$ (Holm)\\ \midrule
+\input{tab_tests.tex}\end{tabular}\end{table}
+
+\paragraph{The two priors are complementary once their parameters are fitted.}
+In Phase~1, with a fixed learning rate, adding $\piB$ to $\piA$ gave no gain. With fitted parameters the hybrid is better than the kernel alone (Table~\ref{tab:tests}); the gain is small but present in most mice.
+This revises our Phase~1 motivation: a single-state model does not average the Bayes weight to zero. The fitted weights are $\beta^{\mathrm B}=$ \HyBB{} and $\beta^{\mathrm A}=$ \HyBA{} across folds.
+The recursion also changes when both priors are present: $\alpha_{\mathrm{rew}}$ drops from \KeRew{} (kernel alone) to \HyRew{}, and the hazard is \HyH{}, well above the task's $0.02$. The filter in the hybrid forgets quickly, so it acts as a short memory of stimulus sides rather than as an ideal observer. The recovery study suggests caution here: a single-state fit to data with state-dependent weights also inflates $h$ and $\alpha_{\mathrm{unrew}}$, so these values may partly reflect ignored states.
+
+\paragraph{Hidden states help a weak history model, but do not replace the priors.}
+Adding states to the lag-1 GLM gives a large gain. However, the standard GLM-HMM with $K=2$ is worse than the single-state hybrid, and with $K=3$ the difference is not significant. This is the main limitation of the baseline we plan to modify.
+
+\begin{table}[t]\centering\small
+\caption{States of the standard GLM-HMM (mean $\pm$ s.d.\ over folds), ordered by bias. Bias is the log-odds of a right choice at zero contrast; gain is the weight difference between 100\% right and left; the last column is the correlation of the state posterior with the true block.}\label{tab:states}
+\begin{tabular}{cccccccc}\toprule
+$K$ & State & Bias & Stimulus gain & Prev.\ choice & Occupancy & Stay prob. & Corr.\ with block\\ \midrule
+\input{tab_states.tex}\end{tabular}\end{table}
+
+\subsection{Error analysis}
+\paragraph{The states partly track the block.}
+With $K=2$ the states are not ``engaged'' and ``disengaged'': their stimulus gains are nearly equal and they differ in side bias (Table~\ref{tab:states}).
+Their posteriors correlate with the true block, which the model never sees.
+With $K=3$ we recover the pattern of \cite{ashwood2022}: a state with higher gain and almost no bias, and two side-biased states, which again correlate with the block.
+On our full development data EM reached the same optimum for each $K$ from side-biased, engaged-like and random starts, so this is not an artefact of initialisation.
+In biased blocks the hidden state thus does part of the work of the missing prior. This is a confound that does not arise in the unbiased trials used by \cite{ashwood2022}.
+
+\paragraph{Where the models differ.}
+The gain over the contrast-only model is largest at zero contrast and shrinks as evidence gets stronger (Fig.~\ref{fig:err}, left).
+All history models lose performance in the first 10 trials after a block switch, when the remembered side is wrong (middle).
+The hybrid is ahead of the kernel mainly in this period, which is where the two priors disagree most.
+Calibration errors are small (right): the expected calibration error over ten bins is about $0.004$ for the hybrid, kernel and lag models, and $0.011$ and $0.008$ for the GLM-HMM with $K=2$ and $K=3$.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{../figures/fig_errors.pdf}
+\caption{Error analysis on held-out mice. Left: gain by contrast. Middle: gain by trials since the block switch (last bin: 60 or more). Right: calibration.}\label{fig:err}\end{figure}
+
+\paragraph{Long memory.}
+The largest allowed lag (15) was selected in every fold, and longer windows still help: the held-out LL is $\LagA$, $\LagB$ and $\LagC$ for 15, 25 and 40 lags.
+One contribution is a stable side preference of individual mice, which no pooled model represents: across mice, the gain from 15 to 40 lags correlates with the absolute side preference left unexplained by the hybrid (Spearman $r=\LagR$, $p<10^{-3}$). The correlation is moderate, so this is only part of the explanation. The lag-15 GLM is slightly but significantly better than the hybrid, so the two exponential recursions do not capture all of the history effect.
+
+\subsection{Threats to validity}
+\begin{itemize}
+\item Models are fit to pooled mice, so differences between mice can appear as states or as long memory. Per-mouse weights are not possible for unseen mice without extra assumptions.
+\item The recovery study assumes the model is correct. It shows that the weights can be identified, not that mice use such a model.
+\item The development mice were already inspected in Phase~1, so development results may be optimistic. The final claim will rest on the test mice.
+\item All mice are trained experts; the results do not extend to learning.
+\end{itemize}
+
+\subsection{What this means for Phase 3}
+\begin{enumerate}
+\item The proposed change is motivated by an observed limitation: the states of the standard GLM-HMM absorb part of the prior. Giving both priors to every state tests whether distinct states remain.
+\item The assumption in H1 that a two-state model separates engaged from other trials is not supported by the $K=2$ baseline. An engaged-like state appears only with $K=3$. We propose to discuss with our mentor whether $K=3$ should become the main model.
+\item The recursion parameters must be learned jointly with the state weights, not plugged in from a single-state fit (Section~\ref{sec:recovery}).
+\item If the Belief-GLM-HMM does not beat the single-state hybrid, the conclusion is that states in biased blocks mostly stand in for a belief variable.
+\end{enumerate}
+
+\section{Team Contributions in Phase 2}
+\todo{TO CONFIRM BY THE TEAM: the table lists the planned division from the revised proposal, not confirmed work.}
+\begin{center}\small\begin{tabular}{ll}\toprule
+Soroush Mohammaddeimi & GLM-HMM and EM implementation\\
+Ehsan Tabrizi & data pipeline and split; single-state models\\
+Fatemeh Akhoundi & GLM-HMM baseline experiments; $K=3$ check; statistics\\
+Nazanin Roudi & simulator and recovery study; error analysis and figures\\ \bottomrule\end{tabular}\end{center}
+
+\begin{thebibliography}{9}\small\setlength{\itemsep}{1pt}
+\bibitem{findling2025} Findling, C., Hubert, F., International Brain Laboratory, et al. Brain-wide representations of prior information in mouse decision-making. \emph{Nature} 645, 192--200 (2025). doi:10.1038/s41586-025-09226-1
+\bibitem{ibl2025bwm} International Brain Laboratory et al. A brain-wide map of neural activity during complex behaviour. \emph{Nature} (2025).
+\bibitem{ibl2021} International Brain Laboratory, Aguillon-Rodriguez, V., Angelaki, D., et al. Standardized and reproducible measurement of decision-making in mice. \emph{eLife} 10, e63711 (2021).
+\bibitem{ashwood2022} Ashwood, Z. C., Roy, N. A., Stone, I. R., et al. Mice alternate between discrete strategies during perceptual decision-making. \emph{Nature Neuroscience} 25, 201--212 (2022).
+\bibitem{roy2021} Roy, N. A., Bak, J. H., Akrami, A., Brody, C. D., Pillow, J. W. Extracting the dynamics of behavior in sensory decision-making experiments. \emph{Neuron} 109(4), 597--610 (2021).
+\bibitem{le2023} Le, N. M., Yildirim, M., Wang, Y., Sugihara, H., Jazayeri, M., Sur, M. Mixtures of strategies underlie rodent behavior during reversal learning. \emph{PLoS Computational Biology} 19(9), e1011430 (2023).
+\bibitem{rabiner1989} Rabiner, L. R. A tutorial on hidden Markov models and selected applications in speech recognition. \emph{Proceedings of the IEEE} 77(2), 257--286 (1989).
+\end{thebibliography}
+\end{document}

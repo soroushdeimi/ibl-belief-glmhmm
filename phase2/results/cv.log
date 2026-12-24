@@ -1,0 +1,8 @@
+contrast   -0.4206
+lag1       -0.3758
+lagN       -0.3324
+bayes      -0.3895
+kernel     -0.3407
+hybrid     -0.3344
+glmhmm2    -0.3466
+glmhmm3    -0.3368

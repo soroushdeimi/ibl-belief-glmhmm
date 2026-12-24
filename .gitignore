@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+# downloaded IBL data (public; re-fetch with code/fetch_trials.py)
+**/ibl_cache/
+**/data/
+# build outputs and submission bundles
+*.zip
+**/results/_old/
+**/results/cv_predictions.npz
+# course handouts and the pre-revision draft
+**/*handout*.pdf
+Proposal (5).pdf

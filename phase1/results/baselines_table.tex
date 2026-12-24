@@ -1,0 +1,13 @@
+\begin{tabular}{lccc}
+\toprule
+Model & Held-out LL / trial & LL / trial, low contrast & Accuracy (\%)\\
+\midrule
+intercept only & -0.6930 $\pm$ 0.0004 & -0.6937 & 51.0 \\
+contrast & -0.4207 $\pm$ 0.0090 & -0.6353 & 81.1 \\
+contrast + block (oracle) & -0.4001 $\pm$ 0.0101 & -0.5957 & 83.0 \\
+contrast + lagged history & -0.3418 $\pm$ 0.0065 & -0.5004 & 85.3 \\
+contrast + Bayes prior & -0.3902 $\pm$ 0.0107 & -0.5771 & 83.5 \\
+contrast + action kernel & -0.3441 $\pm$ 0.0066 & -0.5030 & 85.2 \\
+contrast + Bayes + kernel & -0.3438 $\pm$ 0.0065 & -0.5032 & 85.3 \\
+\bottomrule
+\end{tabular}
