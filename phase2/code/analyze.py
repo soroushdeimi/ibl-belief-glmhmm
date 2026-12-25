@@ -86,15 +86,26 @@ def main():
                for n in ("bayes", "kernel", "hybrid")})
 
     fig, ax = plt.subplots(1, 3, figsize=(7.2, 2.2))
-    show = [("kernel", "C2"), ("bayes", "C0"), ("hybrid", "k"), ("glmhmm2", "C1"), ("lagN", "C4")]
-    for k, col in show:
+    show = {"kernel": "C2", "bayes": "C0", "hybrid": "k", "glmhmm2": "C1", "lagN": "C4"}
+    calibration = {}
+    print("Expected calibration error (10 equal-width probability bins)")
+    for k in [*show, "glmhmm3"]:
+        probability = z[k]
+        bins = np.minimum((probability * 10).astype(int), 9)
+        groups = pd.DataFrame({"predicted": probability, "observed": y}).groupby(bins)
+        means = groups.mean()
+        calibration[k] = means
+        ece = np.average((means["predicted"] - means["observed"]).abs(), weights=groups.size())
+        print(f"{NAMES[k]:20s} {ece:.6f}")
+
+    for k, col in show.items():
         dl = (df["ll_" + k] - df["ll_contrast"]) / np.log(2)
         a = dl.groupby(df["c"].abs()).mean()
         ax[0].plot(range(len(a)), a, "o-", ms=2.5, lw=1, c=col, label=NAMES[k])
         a = dl.groupby((df["since"] // 5 * 5).clip(upper=60)).mean()
         ax[1].plot(a.index, a, lw=1, c=col)
-        q = pd.Series(z[k]).groupby(np.minimum((z[k] * 10).astype(int), 9))
-        ax[2].plot(q.mean(), pd.Series(y).groupby(np.minimum((z[k] * 10).astype(int), 9)).mean(), "o-", ms=2, lw=.8, c=col)
+        means = calibration[k]
+        ax[2].plot(means["predicted"], means["observed"], "o-", ms=2, lw=.8, c=col)
     ax[0].set_xticks(range(5), ["0", "6.25", "12.5", "25", "100"])
     ax[0].set(xlabel="|contrast| (%)", ylabel="gain over contrast (bits/trial)")
     ax[1].set(xlabel="trials since block switch", ylabel="gain (bits/trial)")
