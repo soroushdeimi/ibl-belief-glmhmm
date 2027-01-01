@@ -11,6 +11,8 @@ Run in this order (seeds are fixed in the scripts; times on a 10-core laptop):
 
 | Command | Output | Time |
 |---|---|---|
+| `python fetch_trials.py` | `data/bwm_trials.parquet` | depends on network |
+| `python make_dev.py` | `data/dev_trials.parquet` | not timed |
 | `python -m pytest test_models.py` | unit tests | < 1 min |
 | `python run_cv.py` | `results/cv_predictions.npz`, `cv_params.json` | ~10 min |
 | `python analyze.py` | `baseline_table.csv`, `paired_tests.csv`, `glmhmm_states.csv`, `fig_errors` | < 1 min |
@@ -21,13 +23,34 @@ Run in this order (seeds are fixed in the scripts; times on a 10-core laptop):
 
 Then `cd ../report && tectonic report.tex`.
 
-**Data.** `data/dev_trials.parquet` holds the development trials (IBL public release, CC-BY 4.0).
-To download from the source: `list_sessions.py`, then `fetch_trials.py` (public ONE server).
+**Data.** Trial data (IBL public release, CC-BY 4.0) is not committed; `fetch_trials.py` and `make_dev.py` create it.
 
 **Split.** `results/split.csv` (made by `make_split.py`): 103 development mice (all mice seen in
 Phase 1) and 50 test mice that were never analysed and are reserved for Phase 3.
 Cross-validation folds are `GroupKFold(5)` over the development mice.
 
+## Belief-GLM-HMM
+| Command | Output |
+|---|---|
+| `python run_ablations.py` | `results/ablations/`: paired tests, per-mouse log-likelihood, parameters |
+| `python table5_belief.py` | `results/table5/`: state table, mouse bootstrap, draft paragraph |
+| `python make_ablation_tex.py` | `report/ablations_section.tex` |
+| `python make_table5_tex.py` | `report/tab_belief_states.tex`, `numbers_belief.tex` |
+
+| Script | Parameter | Effect |
+|---|---|---|
+| `run_ablations.py` | (none) | all mice, with and without low-performance sessions |
+| `run_ablations.py` | `--all-only` | skip the run without low-performance sessions |
+| `run_ablations.py` | `--pilot` | random third of the mice, first look only; adds `_pilot` to the folder |
+| `run_ablations.py` | `--quick` | smoke test, not reportable; adds `_quick` to the folder |
+| `table5_belief.py` | (none) | 200 bootstrap refits |
+| `table5_belief.py` | `--boot=N` | N bootstrap refits |
+| `table5_belief.py` | `--quick` | smoke test (4 refits by default), not reportable; writes to `table5_quick/` |
+| `make_ablation_tex.py` | `--draft` | allow missing sessions; the text says so |
+| `make_ablation_tex.py` | `--from-csv` | build from the result files without trial data |
+
+
+Delete the output folder after changing the model or data, because finished fits are reused.
 
 ## Session-quality control (required before Phase 3)
 

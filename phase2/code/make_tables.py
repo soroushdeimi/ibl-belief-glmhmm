@@ -1,5 +1,6 @@
 """Write the LaTeX tables, number macros and recovery figure used by report/report.tex."""
 import json
+import re
 
 import matplotlib
 matplotlib.use("Agg")
@@ -14,7 +15,9 @@ plt.rcParams.update({"font.size": 8, "axes.spines.top": False, "axes.spines.righ
 
 
 def tex(rows, name):
-    (OUT / name).write_text("\n".join(" & ".join(r) + r" \\" for r in rows).replace("$-0.00", "$0.00") + "\n\\bottomrule\n")
+    text = "\n".join(" & ".join(r) + r" \\" for r in rows)
+    text = re.sub(r"\$-(0\.0+)(?![0-9])", r"$\1", text)          # only a true "-0.00" loses its sign
+    (OUT / name).write_text(text + "\n\\bottomrule\n")
 
 
 t = pd.read_csv(RES / "baseline_table.csv")

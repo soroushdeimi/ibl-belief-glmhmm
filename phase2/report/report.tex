@@ -6,6 +6,7 @@
 \setlist{nosep,leftmargin=*}
 \setlength{\parskip}{3pt}
 \input{numbers.tex}
+\input{numbers_belief.tex}
 \newcommand{\piB}{\pi^{\mathrm B}}
 \newcommand{\piA}{\pi^{\mathrm A}}
 \newcommand{\lgt}{\operatorname{logit}}
@@ -31,7 +32,7 @@ The two recursions are published accounts of the animal's prior: a Bayes filter 
 \paragraph{Research question and hypothesis (unchanged from Phase 1).}
 \textbf{RQ:} is the prior better described as a state-dependent mixture of $\piA$ and $\piB$ than by one fixed weighting?
 \textbf{H1:} in the stimulus-driven (engaged) state the Bayes weight exceeds the kernel weight, the other state shows the reverse, and this improves held-out prediction over a single-state model with the same inputs.
-Phase~2 does not test H1. It tests the assumptions H1 rests on.
+The baselines and recovery study test the assumptions H1 rests on; the Belief-GLM-HMM results give a first test of H1 on development mice.
 
 \paragraph{Mentor feedback and what we did.}
 \begin{center}\small
@@ -74,7 +75,7 @@ Findling et al.\ \cite{findling2025} & none; one prior model per session & one r
 Ashwood et al.\ \cite{ashwood2022} & discrete state per trial (Markov) & previous choice and previous stimulus side & EM (MAP), 5-fold by session, per mouse & 37 IBL mice, first 90 (unbiased) trials\\
 Roy et al.\ \cite{roy2021} & weights drift as a Gaussian random walk & lagged regressors & empirical Bayes (Laplace) & mice (IBL), rats, humans\\
 Le et al.\ \cite{le2023} & discrete mode per block (Markov) & position within the block (sigmoid) & EM, cross-validated choice of $K$ & 21 mice, deterministic reversal\\
-\textbf{Ours (Phase 3)} & discrete state per trial (Markov) & both recursive priors, weighted per state & generalised EM, folds by mouse & 103 + \TestMice{} IBL mice, biased blocks\\
+\textbf{Ours} & discrete state per trial (Markov) & both recursive priors, weighted per state & generalised EM, folds by mouse & 103 + \TestMice{} IBL mice, biased blocks\\
 \bottomrule
 \end{tabularx}\end{table}
 
@@ -113,7 +114,7 @@ The \textbf{lag-$n$ GLM} replaces the priors by the last $n$ choices, separately
 $z_t\in\{1,\dots,K\}$ follows a Markov chain with transition matrix $A$, and $p(a_t=1\mid z_t=k)=\sigma(\mathbf w_k^\top\mathbf x_t)$, where $\mathbf x_t$ contains the contrast code and the previous choice split by outcome (following \cite{ashwood2022}).
 EM maximises the penalised marginal likelihood. The E-step computes $\gamma_t(k)=p(z_t=k\mid a_{1:T})$ and $\xi_t(j,k)$ with the scaled forward--backward recursions. The M-step has a closed form for $A$ and the initial distribution, with a Dirichlet(2) prior, and is a $\gamma$-weighted logistic regression for each $\mathbf w_k$, solved by Newton steps.
 The \textbf{lag-1 GLM} is the same model with $K=1$, so the pair isolates the effect of the states.
-In Phase~3 only the history inputs change: the lag regressors are replaced by $\lgt\piA_t$ and $\lgt\piB_t$.
+In the Belief-GLM-HMM only the history inputs change: the lag regressors are replaced by $\lgt\piA_t$ and $\lgt\piB_t$.
 
 \paragraph{Implementation and checks.}
 The models are written in NumPy/SciPy. Unit tests confirm that $\gamma$, $\xi$ and the likelihood equal brute-force enumeration over all state paths on short sequences of unequal length, that EM never decreases the objective, and that one-step-ahead predictions multiply to the marginal likelihood.
@@ -189,7 +190,7 @@ In biased blocks the hidden state thus does part of the work of the missing prio
 \paragraph{Where the models differ.}
 The gain over the contrast-only model is largest at zero contrast and shrinks as evidence gets stronger (Fig.~\ref{fig:err}, left).
 All history models lose performance in the first 10 trials after a block switch, when the remembered side is wrong (middle).
-The hybrid is ahead of the kernel mainly in this period, which is where the two priors disagree most.
+The hybrid is ahead of thsudo apt install texlive-fulle kernel mainly in this period, which is where the two priors disagree most.
 Calibration errors are small (right): the expected calibration error over ten bins is about $0.004$ for the hybrid, kernel and lag models, and $0.011$ and $0.008$ for the GLM-HMM with $K=2$ and $K=3$.
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{../figures/fig_errors.pdf}
@@ -207,13 +208,29 @@ One contribution is a stable side preference of individual mice, which no pooled
 \item All mice are trained experts; the results do not extend to learning.
 \end{itemize}
 
-\subsection{What this means for Phase 3}
+\subsection{What the baselines imply for the Belief-GLM-HMM}
 \begin{enumerate}
 \item The proposed change is motivated by an observed limitation: the states of the standard GLM-HMM absorb part of the prior. Giving both priors to every state tests whether distinct states remain.
 \item The assumption in H1 that a two-state model separates engaged from other trials is not supported by the $K=2$ baseline. An engaged-like state appears only with $K=3$. We propose to discuss with our mentor whether $K=3$ should become the main model.
 \item The recursion parameters must be learned jointly with the state weights, not plugged in from a single-state fit (Section~\ref{sec:recovery}).
 \item If the Belief-GLM-HMM does not beat the single-state hybrid, the conclusion is that states in biased blocks mostly stand in for a belief variable.
 \end{enumerate}
+
+\section{Belief-GLM-HMM Results}
+
+\subsection{Do distinct states remain when both priors are available?}
+
+\begin{table}[t]\centering\small
+\caption{States of the standard GLM-HMM and the Belief-GLM-HMM (mean $\pm$ s.d.\ over folds).}\label{tab:beliefstates}
+\resizebox{\linewidth}{!}{\begin{tabular}{lcccccccc}\toprule
+Model & State & Bias & Stimulus gain & $\beta^{\mathrm B}$ & $\beta^{\mathrm A}$ & Occupancy & Stay prob. & Corr.\ with block\\ \midrule
+\input{tab_belief_states.tex}\end{tabular}}\end{table}
+
+With both priors in every state, the largest absolute correlation between a state posterior and the true block falls from \GlmCorr{} in the standard GLM-HMM to \BelCorr{}, so the states no longer appear to stand in for the block prior. The two states still differ in stimulus gain: state~1 minus state~2 is \BelGain{}. We cannot show that the higher-gain state has a larger Bayes weight (difference \BelBayes{}), and the two do not differ clearly in absolute side bias (difference \BelBias{}). Within both states the Bayes weight exceeds the action-kernel weight ($\beta^{\mathrm B}-\beta^{\mathrm A}$: \BelDiffOne{} in state~1 and \BelDiffTwo{} in state~2). H1 expected the lower-gain state to show the reverse, so these development results do not support that part of H1. Intervals come from \BelBoot{} bootstrap refits on resampled development mice. The results are provisional because parameter recovery for the jointly fitted model has not been checked.
+
+\input{ablations_section.tex}
+
+The one change concerns only $\piB$ against the GLM-HMM with lags. We count a difference only if Holm $p<0.05$ and the interval for the mean excludes zero. With all sessions the interval includes zero; without low-performance sessions it does not, and only $\piB$ is slightly better. The other comparisons keep their conclusions.
 
 \section{Team Contributions in Phase 2}
 \todo{TO CONFIRM BY THE TEAM: the table lists the planned division from the revised proposal, not confirmed work.}

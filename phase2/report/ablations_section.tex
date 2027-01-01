@@ -1,0 +1,28 @@
+\subsection{Which parts of the model matter?}
+We compare the two-state Belief-GLM-HMM with versions that keep only one prior, with a single-state model and with a two-state GLM-HMM that uses lag regressors. All models use the same mouse-level folds. For each mouse we take the difference in mean held-out log-likelihood (103 mice, 330 sessions), with a bootstrap interval over mice and a Wilcoxon test, Holm-corrected over 9 comparisons.
+
+\begin{table}[t]\centering\small
+\caption{Paired per-mouse differences in bits per trial (first minus second). The last column repeats the difference without the 14 sessions below 70\% correct.}\label{tab:ablations}
+\resizebox{\linewidth}{!}{\begin{tabular}{llcccc}\toprule
+First & Second & Mean & 95\% interval & $p$ (Holm) & Without low perf.\\ \midrule
+Belief-GLM-HMM & single state ($K=1$) & $+0.0138$ & $[+0.0107, +0.0172]$ & $<0.001$ & $+0.0118$ \\
+Belief-GLM-HMM & GLM-HMM with lags & $+0.0341$ & $[+0.0252, +0.0462]$ & $<0.001$ & $+0.0264$ \\
+only $\piA$ & single state ($K=1$) & $+0.0047$ & $[+0.0004, +0.0093]$ & 0.192 & $+0.0031$ \\
+only $\piA$ & GLM-HMM with lags & $+0.0250$ & $[+0.0164, +0.0373]$ & $<0.001$ & $+0.0177$ \\
+only $\piB$ & single state ($K=1$) & $-0.0212$ & $[-0.0371, -0.0102]$ & $<0.001$ & $-0.0114$ \\
+only $\piB$ & GLM-HMM with lags & $-0.0009$ & $[-0.0063, +0.0036]$ & 0.025 & $+0.0032$ \\
+Belief-GLM-HMM & only $\piA$ & $+0.0091$ & $[+0.0066, +0.0117]$ & $<0.001$ & $+0.0087$ \\
+Belief-GLM-HMM & only $\piB$ & $+0.0350$ & $[+0.0225, +0.0524]$ & $<0.001$ & $+0.0232$ \\
+GLM-HMM with lags & single state ($K=1$) & $-0.0203$ & $[-0.0313, -0.0128]$ & $<0.001$ & $-0.0146$ \\
+\bottomrule
+\end{tabular}}\end{table}
+
+\paragraph{Each prior.} Removing $\piB$ lowers predictive performance. The Belief-GLM-HMM predicts held-out choices better than only $\piA$ ($+0.0091$ bits per trial, 95\% interval $+0.0066$ to $+0.0117$, Holm $p<0.001$, better in 77\% of mice). Removing $\piA$ lowers predictive performance. The Belief-GLM-HMM predicts held-out choices better than only $\piB$ ($+0.0350$ bits per trial, 95\% interval $+0.0225$ to $+0.0524$, Holm $p<0.001$, better in 85\% of mice).
+
+\paragraph{Hidden states.} The Belief-GLM-HMM predicts held-out choices better than single state ($K=1$) ($+0.0138$ bits per trial, 95\% interval $+0.0107$ to $+0.0172$, Holm $p<0.001$, better in 85\% of mice).
+
+\paragraph{Priors against lags.} The Belief-GLM-HMM predicts held-out choices better than GLM-HMM with lags ($+0.0341$ bits per trial, 95\% interval $+0.0252$ to $+0.0462$, Holm $p<0.001$, better in 92\% of mice).
+
+\paragraph{Sensitivity.} Removing low-performance sessions changes the conclusion for: only $\piB$ against GLM-HMM with lags.
+
+Parameter recovery for the jointly fitted model has not been checked, and the model has no lapse rate.
